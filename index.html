@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ETF 動態滾雪球複利計算機（內建動態圖表）</title>
+    <!-- 引入 Chart.js 圖表套件 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: #f4f6f9;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        h2 {
+            text-align: center;
+            color: #1a365d;
+            margin-bottom: 25px;
+        }
+        .section-title {
+            font-size: 1.1em;
+            color: #2b6cb0;
+            border-left: 4px solid #2b6cb0;
+            padding-left: 8px;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 1em;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #3182ce;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.1em;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 15px;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #2b6cb0;
+        }
+        .result-box {
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #ebf8ff;
+            border-left: 5px solid #3182ce;
+            border-radius: 4px;
+            display: none;
+        }
+        .result-line {
+            margin-bottom: 10px;
+            font-size: 1.05em;
+        }
+        .highlight {
+            font-weight: bold;
+            color: #2b6cb0;
+            font-size: 1.2em;
+        }
+        .highlight-green {
+            font-weight: bold;
+            color: #2f855a;
+            font-size: 1.25em;
+        }
+        .chart-container {
+            margin-top: 30px;
+            position: relative;
+        }
+        .pie-box {
+            max-width: 300px;
+            margin: 20px auto;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>ETF 動態複利與圖表計算機</h2>
+    
+    <div class="form-group">
+        <label for="principal">初始本金 (元)：</label>
+        <input type="number" id="principal" value="600000">
+    </div>
+
+    <div class="section-title">第一階段（衝刺期）</div>
+    <div class="form-group">
+        <label for="p1_monthly">每月定期定額金額 (元)：</label>
+        <input type="number" id="p1_monthly" value="50000">
+    </div>
+    <div class="form-group" style="display: flex; gap: 10px;">
+        <div style="flex: 1;">
+            <label for="p1_years">投入年數：</label>
+            <input type="number" id="p1_years" value="5">
+        </div>
+        <div style="flex: 1;">
+            <label for="p1_months">投入月數：</label>
+            <input type="number" id="p1_months" value="0">
+        </div>
+    </div>
+
+    <div class="section-title">第二階段（X 年後調整）</div>
+    <div class="form-group">
+        <label for="p2_monthly">新每月定期定額金額 (元)：</label>
+        <input type="number" id="p2_monthly" value="10000">
+    </div>
+    <div class="form-group" style="display: flex; gap: 10px;">
+        <div style="flex: 1;">
+            <label for="p2_years">再持續年數：</label>
+            <input type="number" id="p2_years" value="5">
+        </div>
+        <div style="flex: 1;">
+            <label for="p2_months">再持續月數：</label>
+            <input type="number" id="p2_months" value="0">
+        </div>
+    </div>
+
+    <button onclick="calculateInvestment()">開始計算資產複利</button>
+
+    <!-- 數據顯示結果區 -->
+    <div class="result-box" id="resultBox">
+        <div class="section-title" style="border-color: #3182ce; margin-top: 0;">第一階段結束</div>
+        <div class="result-line">累積總資產：<span class="highlight" id="res_p1_asset">0</span> 元</div>
+        <div class="result-line">此時全換高股息，預估月領：<span class="highlight-green" id="res_p1_dividend">0</span> 元 / 月</div>
+        
+        <div class="section-title" style="border-color: #2f855a;">第二階段結束</div>
+        <div class="result-line">最終總資產：<span class="highlight" id="res_p2_asset">0</span> 元</div>
+        <div class="result-line">實際投入總純本金：<span id="res_total_seed">0</span> 元</div>
+        <div class="result-line">最終全換高股息，預估月領：<span class="highlight-green" id="res_p2_dividend">0</span> 元 / 月</div>
+        
+        <!-- 折線圖 -->
+        <div class="chart-container">
+            <canvas id="lineChart"></canvas>
+        </div>
+        
+        <!-- 圓餅圖 -->
+        <div class="chart-container pie-box">
+            <canvas id="pieChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+let lineChartInstance = null;
+let pieChartInstance = null;
+
+function calculateInvestment() {
+    const principal = parseFloat(document.getElementById('principal').value) || 0;
+    const p1_monthly = parseFloat(document.getElementById('p1_monthly').value) || 0;
+    const p1_years = parseInt(document.getElementById('p1_years').value) || 0;
+    const p1_months = parseInt(document.getElementById('p1_months').value) || 0;
+    const p2_monthly = parseFloat(document.getElementById('p2_monthly').value) || 0;
+    const p2_years = parseInt(document.getElementById('p2_years').value) || 0;
+    const p2_months = parseInt(document.getElementById('p2_months').value) || 0;
+
+    const rate_0050 = 0.09 / 12;      
+    const rate_high = 0.065 / 12;     
+    const dividend_extract_rate = 0.065 / 12; 
+
+    const total_m1 = (p1_years * 12) + p1_months;
+    const total_m2 = (p2_years * 12) + p2_months;
+
+    let asset_0050 = principal * 0.4;
+    let asset_high = principal * 0.6;
+    let total_seed = principal;
+
+    // 用來記錄圖表數據的陣列
+    let labels = ['開始'];
+    let assetData = [principal];
+    let seedData = [principal];
+
+    // --- 執行第一階段 ---
+    for (let m = 1; m <= total_m1; m++) {
+        asset_0050 = (asset_0050 + (p1_monthly * 0.4)) * (1 + rate_0050);
+        asset_high = (asset_high + (p1_monthly * 0.6)) * (1 + rate_high);
+        total_seed += p1_monthly;
+
+        // 每隔半年(6個月)在圖表上記錄一個點
+        if (m % 6 === 0 || m === total_m1) {
+            labels.push(`第 ${Math.floor(m/12)}年${m%12}月`);
+            assetData.push(Math.round(asset_0050 + asset_high));
+            seedData.push(total_seed);
+        }
+    }
+
+    const p1_total_asset = asset_0050 + asset_high;
+    const p1_monthly_dividend = p1_total_asset * dividend_extract_rate;
+
+    // --- 執行第二階段 ---
+    for (let m = 1; m <= total_m2; m++) {
+        asset_0050 = (asset_0050 + (p2_monthly * 0.4)) * (1 + rate_0050);
+        asset_high = (asset_high + (p2_monthly * 0.6)) * (1 + rate_high);
+        total_seed += p2_monthly;
+
+        const total_passed_months = total_m1 + m;
+        if (total_passed_months % 6 === 0 || m === total_m2) {
+            labels.push(`第 ${Math.floor(total_passed_months/12)}年${total_passed_months%12}月`);
+            assetData.push(Math.round(asset_0050 + asset_high));
+            seedData.push(total_seed);
+        }
+    }
+
+    const p2_total_asset = asset_0050 + asset_high;
+    const p2_monthly_dividend = p2_total_asset * dividend_extract_rate;
+
+    // 渲染文字數據
+    document.getElementById('res_p1_asset').innerText = Math.round(p1_total_asset).toLocaleString();
+    document.getElementById('res_p1_dividend').innerText = Math.round(p1_monthly_dividend).toLocaleString();
+    document.getElementById('res_p2_asset').innerText = Math.round(p2_total_asset).toLocaleString();
+    document.getElementById('res_total_seed').innerText = Math.round(total_seed).toLocaleString();
+    document.getElementById('res_p2_dividend').innerText = Math.round(p2_monthly_dividend).toLocaleString();
+
+    document.getElementById('resultBox').style.display = 'block';
+
+    // ======= 渲染 Chart.js 圖表 =======
+    // 1. 折線圖摧毀與重建機制（避免重疊缺陷）
+    if (lineChartInstance) lineChartInstance.destroy();
+    const ctxLine = document.getElementById('lineChart').getContext('2d');
+    lineChartInstance = new Chart(ctxLine, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: '複利總資產', data: assetData, borderColor: '#3182ce', backgroundColor: 'rgba(49, 130, 206, 0.1)', fill: true, tension: 0.1 },
+                { label: '投入總純本金', data: seedData, borderColor: '#a0aec0', borderDash: [5, 5], fill: false }
+            ]
+        },
+        options: { responsive: true, plugins: { title: { display: true, text: '資產滾雪球成長趨勢' } } }
+    });
+
+    // 2. 圓餅圖摧毀與重建機制
+    if (pieChartInstance) pieChartInstance.destroy();
+    const ctxPie = document.getElementById('pieChart').getContext('2d');
+    pieChartInstance = new Chart(ctxPie, {
+        type: 'pie',
+        data: {
+            labels: ['0050 籃子 (市值)', '高股息 籃子 (配息)'],
+            datasets: [{
+                data: [Math.round(asset_0050), Math.round(asset_high)],
+                backgroundColor: ['#4299e1', '#48bb78']
+            }]
+        },
+        options: { responsive: true, plugins: { title: { display: true, text: '最終資產分布比例' } } }
+    });
+}
+</script>
+</body>
+</html>
